@@ -109,4 +109,4 @@ canvas { border: 1px solid var(--grid); max-width: 100%; background: #fff; }
 #bsod { position: fixed; inset: 0; z-index: 10; background: #0b4fa8; color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 24px; padding: 24px; text-align: center; font: 18px/1.5 var(--mono); cursor: pointer; }
 #bsod[hidden], #toast[hidden], #suggest[hidden] { display: none; }
 #bsod pre { text-align: left; font: inherit; }
-#bsod h2 { font: 700 32px var(--mono); }
+#bsod h2 { font: 700 clamp(17px, 5.6vw, 32px) var(--mono); max-width: 100%; overflow-wrap: anywhere; }

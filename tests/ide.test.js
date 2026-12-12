@@ -9,6 +9,7 @@ import { run } from './helpers.js';
 import { EXAMPLES } from '../src/ide/examples.js';
 import { encodeProgram, decodeProgram } from '../src/ide/share.js';
 import { suggest } from '../src/ide/complete.js';
+import { padKeys } from '../src/ide/pad.js';
 
 for (const [name, source] of Object.entries(EXAMPLES)) {
   test(`example runs cleanly: ${name}`, () => {
@@ -47,4 +48,11 @@ test('the command line runs a program', () => {
   writeFileSync(file, 'for i in 1..3 { print i }\nstore("k", 1)');
   const cli = fileURLToPath(new URL('../bin/tyrtle.js', import.meta.url));
   assert.equal(execFileSync(process.execPath, [cli, file], { encoding: 'utf8' }), '1\n2\n3\n');
+});
+
+test('phone buttons match the keys a program listens to', () => {
+  assert.deepEqual(padKeys(['hit', 'key:right', 'key:left']), ['left', 'right']);
+  assert.deepEqual(padKeys(['key:space', 'key:a']), ['space', 'a']);
+  assert.deepEqual(padKeys(['key']), ['left', 'up', 'down', 'right', 'space']);
+  assert.deepEqual(padKeys([]), []);
 });

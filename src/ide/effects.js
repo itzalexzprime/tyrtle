@@ -71,7 +71,7 @@ export function showBsod() {
     el('pre', {}, TURTLE_ART),
     el('h2', {}, 'TURTLE_IN_SHELL_EXCEPTION'),
     el('p', {}, 'Your turtle has stopped walking and is hiding in its shell. Collecting lettuce: 99%'),
-    el('p', {}, 'Just kidding. Nothing is broken and your files are safe. Press Esc or click to go back.'),
+    el('p', {}, 'Just kidding. Nothing is broken and your files are safe. Press Esc, click or tap to go back.'),
   );
   screen.hidden = false;
   screen.focus();

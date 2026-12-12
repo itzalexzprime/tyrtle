@@ -37,6 +37,14 @@ export function createEditor({ onChange }) {
   let selected = 0;
   let escaped = false;
 
+  // Scrolls only the code box. scrollIntoView would drag the whole page along on a phone.
+  function reveal(line) {
+    const box = $('editor');
+    const bottom = (line + 1) * LINE;
+    if (bottom - LINE < box.scrollTop) box.scrollTop = bottom - LINE;
+    else if (bottom > box.scrollTop + box.clientHeight - LINE) box.scrollTop = bottom - box.clientHeight + LINE;
+  }
+
   function paint() {
     const lines = source.value.split('\n');
     $('highlight').replaceChildren(...highlight(source.value, marks));
@@ -134,7 +142,7 @@ export function createEditor({ onChange }) {
       const moved = next.now !== marks.now;
       marks = next;
       paint();
-      if (moved && next.now) $('gutter').children[next.now - 1]?.scrollIntoView({ block: 'nearest' });
+      if (moved && next.now) reveal(next.now);
     },
   };
 }

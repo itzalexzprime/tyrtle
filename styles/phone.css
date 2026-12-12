@@ -1,0 +1,45 @@
+/* Phones and other touch screens. */
+
+#pad { display: none; }
+
+/* Touch screens have no keyboard, so programs that use keys get buttons. */
+@media (pointer: coarse), (max-width: 900px) {
+  #pad { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+  #pad:empty { display: none; }
+  #pad button {
+    min-width: 64px;
+    height: 56px;
+    font-size: 24px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #pad button:active { background: var(--tape); color: var(--ink-deep); }
+  #pad .wide-key { min-width: 132px; font-size: 18px; }
+}
+
+@media (max-width: 900px) {
+  body { padding: 12px 12px calc(76px + env(safe-area-inset-bottom)); }
+
+  /* Run, Stop, Step and Rewind stay under your thumb. */
+  .controls {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 10px 8px calc(10px + env(safe-area-inset-bottom));
+    background: var(--desk);
+    border-top: 1.5px solid var(--ink);
+  }
+  .controls button { height: 48px; justify-content: center; padding: 0 4px; gap: 6px; }
+
+  .app-box { scroll-margin-top: 8px; }
+  #toast { bottom: 84px; }
+
+  /* Under 16px, phones zoom the whole page when you tap into the code. */
+  #highlight, #source, .window input, select, .from input { font-size: 16px; }
+  .gutter { width: 44px; }
+}

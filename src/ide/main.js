@@ -4,6 +4,7 @@ import { createController, MAX_REWIND } from './controller.js';
 import { createFiles } from './files.js';
 import { paintPanels } from './panels.js';
 import { paintPreview } from './preview.js';
+import { paintPad } from './pad.js';
 import { playSound, showBsod, closeBsod, wakeAudio } from './effects.js';
 import { mountMascot, setMood } from './mascot.js';
 import { EXAMPLES } from './examples.js';
@@ -55,9 +56,21 @@ function notesFor(machine) {
   return notes;
 }
 
+// On a narrow screen the app and console are below the code, so bring them into view once per Run.
+let wantsResult = false;
+function showResult(machine, mode) {
+  if (!wantsResult || !machine || mode === 'paused') return;
+  const target = machine.windows.length || machine.shapes.length ? $('preview') : machine.output.length ? $('console') : null;
+  if (!target) return;
+  wantsResult = false;
+  if (window.matchMedia('(max-width: 900px)').matches) target.closest('.box').scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
 function render({ session, machine, mode, run }) {
   paintPanels(machine);
   paintPreview(machine, controller.send, run);
+  paintPad(machine, (key) => controller.send({ kind: 'key', key }));
+  showResult(machine, mode);
   const running = mode === 'running';
   const showLine = machine && !machine.error && (mode === 'paused' || running);
   editor.mark({ now: showLine ? machine.line : 0, bad: machine?.error?.line ?? 0, notes: machine ? notesFor(machine) : new Map() });
@@ -102,6 +115,8 @@ const tutorial = createTutorial({
 
 const run = () => {
   wakeAudio();
+  wantsResult = true;
+  document.activeElement?.blur?.();
   controller.run(editor.value);
 };
 const step = () => {
