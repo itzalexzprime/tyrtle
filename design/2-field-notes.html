@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Tyrtle: Field Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Courier+Prime:wght@400;700&family=Caveat:wght@500&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:1440px;background:var(--bg);color:var(--ink);font-family:var(--ui);font-size:14px}
+button,input{font:inherit;color:inherit}
+.ide{width:1440px;height:900px;overflow:hidden;display:grid;gap:12px;padding:16px}
+.ide>*{min-width:0;min-height:0}
+.ic{width:14px;height:14px;fill:currentColor;flex:none}
+.controls{display:flex;gap:8px}
+.controls button{display:flex;align-items:center;gap:8px;height:36px;padding:0 16px;cursor:pointer}
+.code{list-style:none;font-family:var(--mono);font-size:13.5px;line-height:23px}
+.code li{display:flex;white-space:pre;position:relative}
+.code b{width:40px;text-align:right;padding-right:14px;font-weight:400;color:var(--muted);flex:none}
+.code code{font-family:inherit}
+.out{font-family:var(--mono);line-height:22px}
+.out .hint{color:var(--muted)}
+.vars{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.vars th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:0 8px 4px 0}
+.vars td{padding:4px 8px 4px 0;font-family:var(--mono)}
+.mem{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
+.mem span{font-family:var(--mono);font-size:13px;text-align:center;padding:2px 0}
+.mem small{display:block;font-size:11px;color:var(--muted)}
+h2{font-family:var(--display);font-size:15px;font-weight:600;margin-bottom:8px}
+
+.sheet{height:580px;padding:40px 32px 48px;display:grid;grid-template-columns:360px 1fr 420px;gap:48px}
+.sheet h1{font-family:var(--display);font-size:40px;line-height:1.1;margin-bottom:16px}
+.sheet h3{font-family:var(--display);font-size:16px;margin-bottom:16px}
+.facts dt{color:var(--muted);font-size:12px;margin-top:12px}
+.facts dd{line-height:1.5}
+.swatches{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.swatch i{display:block;height:64px;border-radius:var(--radius);box-shadow:inset 0 0 0 1px rgba(128,128,128,.35);margin-bottom:6px}
+.swatch span{display:block;font-size:13px}
+.swatch small{color:var(--muted);font-family:var(--mono);font-size:12px}
+.type{margin-top:28px}
+.type p{margin-bottom:10px}
+.type .d{font-family:var(--display);font-size:28px}
+.type .m{font-family:var(--mono);font-size:14px}
+.states{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.states button{height:36px;padding:0 16px}
+.states figure{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.states figcaption{font-size:12px;color:var(--muted)}
+.field{width:100%;height:40px;padding:0 12px;margin:16px 0}
+.tabs{display:flex;gap:4px;margin-bottom:16px}
+.tabs span{padding:8px 14px}
+.oops{display:flex;gap:12px;align-items:center;padding:12px 16px;line-height:1.45}
+.oops .turtle{width:64px;flex:none}
+
+:root{--bg:#c9d0c6;--paper:#eef3e8;--ink:#1f2f5c;--muted:#5f6c7e;--line:#b4c6c0;--accent:#ff6a2b;--radius:2px;--focus:#ff6a2b;
+--display:'Literata',serif;--ui:'Literata',serif;--mono:'Courier Prime',monospace}
+.ide{grid-template-columns:1fr 1fr;grid-template-rows:64px 1fr;gap:0;padding:20px 32px 24px;grid-template-areas:"top top" "left right"}
+header{grid-area:top;display:flex;align-items:center;gap:16px;padding-bottom:12px}
+header .turtle{width:72px}header strong{font-size:28px;font-weight:600}header em{font-style:normal;color:var(--muted);margin-right:auto}
+.page{background-color:var(--paper);background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:23px 23px;padding:22px 32px;box-shadow:0 2px 6px rgba(31,47,92,.18)}
+.left{grid-area:left;border-radius:8px 0 0 8px;border-right:1px solid #8fa39d;padding-left:40px}
+.right{grid-area:right;border-radius:0 8px 8px 0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:264px 186px 1fr;gap:23px;align-content:start}
+.right>section{background:var(--paper);padding:10px 14px;border:1.5px solid var(--ink);border-radius:2px}
+.wide{grid-column:1/-1}
+.controls button,.states button{background:var(--paper);border:1.5px solid var(--ink);border-radius:2px}
+.controls button.run,.states button.run{background:var(--accent);border-color:var(--ink);color:#141d3a;font-weight:600}
+.code{font-size:15px}.t-k{font-weight:700}.t-f{color:#9a3d0c}.t-s{color:#1d6b4f}.t-n{color:#9a3d0c}.t-c{color:var(--muted);font-style:normal}
+.code .now{background:rgba(255,106,43,.28)}.code .now b{color:var(--ink);font-weight:700}
+.feet{position:absolute;left:-24px;width:18px;fill:var(--accent)}
+.note{position:absolute;right:0;font-family:'Caveat',cursive;font-size:20px;color:#c2410c;white-space:nowrap}
+.app{border:1.5px solid var(--ink);width:220px;margin:4px auto;text-align:center;padding-bottom:18px;background:#fff}
+.app-title{border-bottom:1.5px solid var(--ink);padding:6px;font-weight:600}
+.app-label{font-size:34px;margin:14px 0 10px}
+.app-btn{background:var(--paper);border:1.5px solid var(--ink);padding:8px 28px}
+.specimens{display:flex;gap:10px;margin-top:6px}
+.tag{flex:1;border:1.5px solid var(--ink);border-radius:2px 14px 14px 2px;padding:8px 10px;background:#fff}
+.tag:first-child{background:var(--accent)}
+.tag b{display:block;font-size:30px;font-weight:600}.tag small{font-family:var(--mono);font-size:12px}
+.vars .hot td{background:rgba(255,106,43,.28)}
+.mem{gap:0}.mem span{border:1px solid var(--line);background:#fff}.mem span.set{background:var(--accent);color:#141d3a}.mem .set small{color:#141d3a}
+.sheet{background:var(--paper)}
+.field{background:#fff;border:0;border-bottom:2px solid var(--ink)}
+.tabs span{border:1.5px solid var(--ink);border-bottom:0;border-radius:8px 8px 0 0}.tabs .on{background:var(--ink);color:var(--paper)}
+.oops{border:1.5px dashed var(--ink);background:#fff}
+.states button.is-hover{filter:brightness(1.12)}.states button.is-off{opacity:.4}.states button.is-focus{outline:3px solid var(--focus);outline-offset:2px}</style></head><body><main class="ide">
+<header><svg class="turtle" viewBox="0 0 120 80" role="img" aria-label="Tyrtle mascot">
+<g fill="none" stroke="#1f2f5c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 54C18 26 38 12 56 13s38 16 40 41c-26 6-54 6-80 0z"/><path d="M18 53c26 9 52 9 76 0"/>
+<path d="M42 19l-8 16 10 15h24l10-15-8-16zM34 35L20 41M78 35l14 7M44 50l-5 8M68 50l5 8"/>
+<path d="M95 50c2-13 20-15 22-3 1 9-11 12-21 8M28 59l-7 12h11l6-10M76 61l4 11h11l-6-13M16 54L4 60l15 1"/>
+<circle cx="109" cy="45" r="1.4" fill="#1f2f5c"/>
+<path d="M50 22l-6 10M56 22l-10 17M62 23L50 43M66 28L56 45" stroke-width=".8"/></g></svg><strong>Tyrtle</strong><em>my-first-game.tyr</em><div class="controls"><button class="run"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>Run</button><button><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>Stop</button><button><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3v10l7-5z"/><rect x="11" y="3" width="2.4" height="10"/></svg>Step</button><button><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10L1 8zM15 3v10L8 8z"/></svg>Rewind</button></div></header>
+<div class="page left"><ol class="code"><li class=""><b>1</b><code><span class="t-k">use</span> math</code></li><li class=""><b>2</b><code><span class="t-k">let</span> hp = <span class="t-n">70</span></code></li><li class=""><b>3</b><code><span class="t-k">fn</span> <span class="t-f">heal</span>(x) { <span class="t-k">return</span> x + <span class="t-n">10</span> }</code></li><li class=""><b>4</b><code></code></li><li class=""><b>5</b><code><span class="t-k">while</span> hp &lt; <span class="t-n">100</span> {</code></li><li class=""><b>6</b><code>  hp = <span class="t-f">heal</span>(hp)</code></li><li class=""><b>7</b><span class="note">three shells saved</span><code>  <span class="t-f">tuck</span> hp          <span class="t-c">// save a shell</span></code></li><li class=""><b>8</b><code>}</code></li><li class=""><b>9</b><code><span class="t-k">print</span> hp           <span class="t-c">// 100</span></code></li><li class=""><b>10</b><code><span class="t-k">print</span> <span class="t-f">peek</span>(hp, <span class="t-n">1</span>)  <span class="t-c">// 90</span></code></li><li class=""><b>11</b><code><span class="t-f">mem</span>[<span class="t-n">0</span>] = hp</code></li><li class=""><b>12</b><code></code></li><li class=""><b>13</b><code><span class="t-k">careful</span> {</code></li><li class=""><b>14</b><code>  hp -= <span class="t-n">999</span></code></li><li class=""><b>15</b><span class="note">false! hp rolled back</span><code>  <span class="t-k">check</span> hp &gt; <span class="t-n">0</span></code></li><li class=""><b>16</b><code>} <span class="t-k">else</span> { <span class="t-k">print</span> <span class="t-s">"nope, undone"</span> }</code></li><li class=""><b>17</b><code></code></li><li class=""><b>18</b><code><span class="t-k">hatch</span> {</code></li><li class=""><b>19</b><span class="note">last change to hp</span><code>  <span class="t-k">every</span> <span class="t-n">2s</span> { hp += <span class="t-n">1</span> }</code></li><li class=""><b>20</b><code>}</code></li><li class=""><b>21</b><code><span class="t-k">window</span> <span class="t-s">"My Game"</span> {</code></li><li class=""><b>22</b><code>  <span class="t-k">label</span> <span class="t-s">"HP: {hp}"</span></code></li><li class=""><b>23</b><code>  <span class="t-k">button</span> <span class="t-s">"Heal"</span> -&gt; hp += <span class="t-n">10</span></code></li><li class=""><b>24</b><code>}</code></li><li class="now"><b>25</b><svg class="feet" viewBox="0 0 16 16"><ellipse cx="8" cy="10" rx="4" ry="5"/><circle cx="3" cy="3" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="13" cy="3" r="1.6"/></svg><code><span class="t-k">crawl</span> <span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-n">1</span>..<span class="t-n">3</span> { <span class="t-k">print</span> i }</code></li></ol></div>
+<div class="page right">
+<section><h2>App</h2><div class="app"><div class="app-title">My Game</div><p class="app-label">HP: 104</p><button class="app-btn">Heal</button></div></section>
+<section><h2>Console</h2><div class="out"><p>100</p><p>90</p><p>nope, undone</p><p>1</p><p>2</p><p class="hint">crawling line 25, i is 2</p></div></section>
+<section class="wide"><h2>Variables</h2><table class="vars"><tr><th>Name</th><th>Value</th><th>Changed on</th></tr>
+<tr class="hot"><td>hp</td><td>104</td><td>line 19</td></tr><tr><td>i</td><td>2</td><td>line 25</td></tr><tr><td>heal</td><td>fn (x)</td><td>line 3</td></tr></table></section>
+<section class="wide"><h2>Shells of hp, newest first</h2><div class="specimens"><div class="tag"><b>100</b><small>peek(hp, 0)</small></div><div class="tag"><b>90</b><small>peek(hp, 1)</small></div><div class="tag"><b>80</b><small>peek(hp, 2)</small></div></div><h2 style="margin-top:14px">Memory</h2><div class="mem"><span class="set"><small>0</small>100</span><span class=""><small>1</small>0</span><span class=""><small>2</small>0</span><span class=""><small>3</small>0</span><span class=""><small>4</small>0</span><span class=""><small>5</small>0</span><span class=""><small>6</small>0</span><span class=""><small>7</small>0</span><span class=""><small>8</small>0</span><span class=""><small>9</small>0</span><span class=""><small>10</small>0</span><span class=""><small>11</small>0</span><span class=""><small>12</small>0</span><span class=""><small>13</small>0</span><span class=""><small>14</small>0</span><span class=""><small>15</small>0</span></div></section>
+</div></main><section class="sheet">
+<div><h1>Field Notes</h1><dl class="facts">
+<dt>Character</dt><dd>Curious, careful, handwritten</dd><dt>World</dt><dd>A naturalist’s waterproof notebook from a turtle survey</dd><dt>The memorable part</dt><dd>Margin notes explain what your program did, next to the line that did it</dd><dt>Signature detail</dt><dd>Orange survey-tape marker and a turtle footprint on the running line</dd><dt>Shape and spacing</dt><dd>Square ruled boxes, 23px graph grid, two-page spread, light theme</dd></dl></div>
+<div><h3>Color</h3><div class="swatches"><div class="swatch"><i style="background:#eef3e8"></i><span>Wet paper</span><small>#eef3e8</small></div><div class="swatch"><i style="background:#c9d0c6"></i><span>Desk</span><small>#c9d0c6</small></div><div class="swatch"><i style="background:#1f2f5c"></i><span>Blue ink</span><small>#1f2f5c</small></div><div class="swatch"><i style="background:#ff6a2b"></i><span>Survey orange</span><small>#ff6a2b</small></div><div class="swatch"><i style="background:#b4c6c0"></i><span>Grid</span><small>#b4c6c0</small></div><div class="swatch"><i style="background:#1d6b4f"></i><span>Moss</span><small>#1d6b4f</small></div></div>
+<div class="type"><h3>Type</h3><p class="d">Literata: a turtle carries its home</p><p>Literata: saves a copy of x when you tuck it.</p><p class="m">Courier Prime: print peek(hp, 1) // 90</p></div></div>
+<div><h3>Parts</h3><div class="states controls-demo"><figure><button class="run">Run</button><figcaption>Primary</figcaption></figure><figure><button class="run is-hover">Run</button><figcaption>Hover</figcaption></figure><figure><button class="">Run</button><figcaption>Secondary</figcaption></figure><figure><button class="is-off">Run</button><figcaption>Disabled</figcaption></figure><figure><button class="is-focus">Run</button><figcaption>Keyboard focus</figcaption></figure></div>
+<input class="field" value="Save as my-first-game" readonly aria-label="File name">
+<div class="tabs"><span class="on">App</span><span>Console</span><span>Memory</span></div>
+<div class="oops"><svg class="turtle" viewBox="0 0 120 80" role="img" aria-label="Tyrtle mascot">
+<g fill="none" stroke="#1f2f5c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 54C18 26 38 12 56 13s38 16 40 41c-26 6-54 6-80 0z"/><path d="M18 53c26 9 52 9 76 0"/>
+<path d="M42 19l-8 16 10 15h24l10-15-8-16zM34 35L20 41M78 35l14 7M44 50l-5 8M68 50l5 8"/>
+<path d="M95 50c2-13 20-15 22-3 1 9-11 12-21 8M28 59l-7 12h11l6-10M76 61l4 11h11l-6-13M16 54L4 60l15 1"/>
+<circle cx="109" cy="45" r="1.4" fill="#1f2f5c"/>
+<path d="M50 22l-6 10M56 22l-10 17M62 23L50 43M66 28L56 45" stroke-width=".8"/></g></svg><p><strong>Oh shell. Line 15.</strong><br>check hp &gt; 0 was false, so I put hp back to 100.</p></div></div>
+</section></body></html>

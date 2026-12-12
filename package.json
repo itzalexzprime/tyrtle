@@ -1,0 +1,11 @@
+{
+  "name": "tyrtle",
+  "version": "1.0.0",
+  "description": "Tyrtle: a friendly little language with a turtle, and a browser IDE for it",
+  "type": "module",
+  "bin": { "tyrtle": "bin/tyrtle.js" },
+  "scripts": {
+    "test": "node --test --experimental-test-coverage",
+    "serve": "node tools/serve.js"
+  }
+}
