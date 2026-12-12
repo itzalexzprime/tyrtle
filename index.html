@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tyrtle</title>
+  <link rel="icon" href="assets/turtle.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Courier+Prime:wght@400;700&family=Caveat:wght@500&display=swap">
+  <link rel="stylesheet" href="styles/field-notes.css">
+  <link rel="stylesheet" href="styles/parts.css">
+</head>
+<body>
+  <header>
+    <div id="mascot" class="mascot sleeping"></div>
+    <h1>Tyrtle</h1>
+    <div class="files">
+      <select id="file" aria-label="File"></select>
+      <button id="new">New</button>
+      <button id="delete">Delete</button>
+      <select id="example" aria-label="Open an example"><option value="">Examples</option></select>
+      <button id="share">Share</button>
+    </div>
+    <div class="controls">
+      <button id="run" class="run" title="Run (Ctrl+Enter)"></button>
+      <button id="stop"></button>
+      <button id="step" title="Step (F10)"></button>
+      <button id="back" title="Go back one step"></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="page left" aria-label="Code">
+      <div class="editor" id="editor">
+        <ol class="gutter" id="gutter" aria-hidden="true"></ol>
+        <div class="code">
+          <pre id="highlight" aria-hidden="true"></pre>
+          <textarea id="source" aria-label="Tyrtle program" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
+          <ul id="suggest" role="listbox" hidden></ul>
+        </div>
+      </div>
+      <div class="timeline">
+        <label for="rewind">Rewind</label>
+        <input id="rewind" type="range" min="0" max="0" value="0">
+        <output id="steps">step 0</output>
+      </div>
+    </section>
+
+    <section class="page right" aria-label="What your program is doing">
+      <section class="box app-box"><h2>App</h2><div id="preview"></div></section>
+      <section class="box console-box"><h2>Console</h2><div id="console" role="log"></div></section>
+      <section class="box wide"><h2>Variables</h2><div id="variables"></div></section>
+      <section class="box wide"><h2>Shells, newest first</h2><div id="shells"></div></section>
+      <section class="box wide">
+        <h2>Memory <label class="from">from slot <input id="slot" type="number" min="0" max="1008" step="16" value="0"></label></h2>
+        <div id="memory"></div>
+      </section>
+    </section>
+  </main>
+
+  <div id="toast" role="status" hidden></div>
+  <div id="bsod" role="alertdialog" aria-label="Fake blue screen, just kidding" tabindex="-1" hidden></div>
+  <script type="module" src="src/ide/main.js"></script>
+</body>
+</html>

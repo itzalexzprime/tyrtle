@@ -1,0 +1,4 @@
+{
+  "version": "0.0.1",
+  "configurations": [{ "name": "tyrtle", "runtimeExecutable": "node", "runtimeArgs": ["tools/serve.js"], "port": 4173 }]
+}
