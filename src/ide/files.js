@@ -54,6 +54,12 @@ export function createFiles({ starter, onError }) {
       current = name;
       save();
     },
+    // Opens `name`, creating it or replacing what is in it.
+    put(name, source) {
+      files = { ...files, [name]: source };
+      current = name;
+      save();
+    },
     add(wanted, source) {
       const base = wanted.replace(/\.tyr$/, '').trim() || 'untitled';
       let name = `${base}.tyr`;

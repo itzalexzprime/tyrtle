@@ -8,6 +8,7 @@ import { playSound, showBsod, closeBsod, wakeAudio } from './effects.js';
 import { mountMascot, setMood } from './mascot.js';
 import { EXAMPLES } from './examples.js';
 import { encodeProgram, decodeProgram } from './share.js';
+import { createTutorial, LESSON_FILE } from './tutorial.js';
 
 const icon = (path) => `<svg class="ic" viewBox="0 0 16 16" aria-hidden="true">${path}</svg>`;
 const BUTTONS = {
@@ -78,6 +79,27 @@ function showFiles() {
   editor.value = files.source;
 }
 
+let beforeTutorial = null;
+const openLessonFile = (code) => {
+  if (files.current !== LESSON_FILE) beforeTutorial = files.current;
+  files.put(LESSON_FILE, code);
+  showFiles();
+};
+const tutorial = createTutorial({
+  openLesson: openLessonFile,
+  readCode: () => editor.value,
+  writeCode: openLessonFile,
+  closeLesson: () => {
+    if (beforeTutorial) files.open(beforeTutorial);
+    showFiles();
+  },
+  run: () => {
+    controller.stop();
+    wakeAudio();
+    controller.run(editor.value);
+  },
+});
+
 const run = () => {
   wakeAudio();
   controller.run(editor.value);
@@ -104,7 +126,9 @@ async function openShared() {
   if (!match) return;
   history.replaceState(null, '', location.pathname);
   try {
-    files.add('shared', await decodeProgram(match[1]));
+    const code = await decodeProgram(match[1]);
+    tutorial.hide();
+    files.add('shared', code);
     showFiles();
     toast('Opened a shared program. Read it, then press Run.');
   } catch {
@@ -123,24 +147,29 @@ $('back').addEventListener('click', back);
 $('rewind').addEventListener('input', (event) => controller.rewind(Number(event.target.value)));
 $('slot').addEventListener('input', () => paintPanels(controller.state().machine));
 $('share').addEventListener('click', share);
+$('learn').addEventListener('click', tutorial.toggle);
 $('file').addEventListener('change', (event) => {
+  tutorial.hide();
   files.open(event.target.value);
   showFiles();
 });
 $('new').addEventListener('click', () => {
   const name = window.prompt('Name your new program', 'untitled');
   if (name === null) return;
+  tutorial.hide();
   files.add(name, '');
   showFiles();
 });
 $('delete').addEventListener('click', () => {
   if (!window.confirm(`Delete ${files.current}? This cannot be undone.`)) return;
+  tutorial.hide();
   files.remove();
   showFiles();
 });
 $('example').append(...Object.keys(EXAMPLES).map((name) => el('option', { value: name }, name)));
 $('example').addEventListener('change', (event) => {
   const name = event.target.value;
+  tutorial.hide();
   if (name) files.add(name.toLowerCase().replace(/\s+/g, '-'), EXAMPLES[name]);
   event.target.value = '';
   showFiles();
@@ -157,7 +186,7 @@ document.addEventListener('keydown', (event) => {
     return step();
   }
   // Keys go to the program only while you are not typing or using a control.
-  if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, textarea, select, button')) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest?.('input, textarea, select, button')) return;
   const { mode } = controller.state();
   if (mode !== 'running' && mode !== 'done') return;
   const key = KEYS[event.key] ?? event.key.toLowerCase();
