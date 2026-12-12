@@ -159,4 +159,7 @@ Load with `use name`, then call `name.thing(...)`.
 - Errors stop the whole program and name a line. Inside `careful` they only undo that block.
 - Reserved words cannot be variable names, for example `window`, `label`, `button`, `input`, `canvas`, `turtle`, `wait`, `check`, `on`, `use`.
 - Functions can go about 200 calls deep.
+- Labels and `when` conditions may only look: they cannot change variables, print or send messages.
+- `break` and `continue` only work inside a loop.
+- Limits keep the page responsive: 500 timers, 500 turtles, 200 `when` blocks, about 1 MB of stored data.
 - A program with `every`, a window or a `key` handler keeps running until you press Stop.

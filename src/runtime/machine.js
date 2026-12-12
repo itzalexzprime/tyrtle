@@ -1,5 +1,5 @@
 import { TyrtleError } from '../lang/errors.js';
-import { Scope, createCell } from './scope.js';
+import { Scope, createCell, cellMark } from './scope.js';
 import { runBlock } from './exec.js';
 import { evaluate } from './eval.js';
 import { format, truthy } from './values.js';
@@ -7,6 +7,12 @@ import { LIBRARIES } from '../lib/index.js';
 
 const MEMORY_SIZE = 1024;
 const MAX_TASKS = 500;
+const MAX_TIMERS = 500;
+const MAX_WATCHERS = 200;
+const MAX_WINDOWS = 20;
+const MAX_JOURNAL = 200000;
+const MAX_LOOK_STEPS = 10000;
+const MAX_STORED = 1000000;
 const MAX_OUTPUT = 500;
 const MAX_HISTORY = 8;
 const URGENT_STEPS = 1000;
@@ -15,7 +21,8 @@ const URGENT_STEPS = 1000;
 export class Machine {
   constructor(program, { seed = 1, host = {}, files = {}, startedAt = 0 } = {}) {
     Object.assign(this, { host, startedAt, muted: false, seed: seed >>> 0 });
-    Object.assign(this, { now: 0, steps: 0, version: 0, line: 0, nextId: 1, undo: null, error: null, lastChange: null });
+    Object.assign(this, { now: 0, steps: 0, version: 0, line: 0, nextId: 1, undo: null, error: null, lastChange: null, reading: null });
+    this.stored = new Map();
     this.files = new Map(Object.entries(files));
     this.globals = new Scope();
     this.mem = new Array(MEMORY_SIZE).fill(0);
@@ -35,11 +42,30 @@ export class Machine {
 
   // --- tasks and time -------------------------------------------------
 
+  // Remembers how to take something back if the surrounding careful block fails.
+  journal(revert) {
+    if (!this.undo) return;
+    if (this.undo.length >= MAX_JOURNAL) throw new TyrtleError('This careful block changed too much to keep track of.', this.line);
+    this.undo.push(revert);
+  }
+
+  // Labels and conditions may look at the program but never change it.
+  allow(cell = null) {
+    if (this.reading === null || (cell && cell.born > this.reading)) return;
+    throw new TyrtleError("Labels and conditions can't change things, only look at them.", this.line);
+  }
+
+  busy() {
+    return this.tasks.some((task) => task.atomic > 0);
+  }
+
   spawn(body, scope, { urgent = false, onDone } = {}) {
+    this.allow();
     if (this.tasks.length >= MAX_TASKS) throw new TyrtleError('Too many turtles are running at once.', this.line);
-    const task = { wakeAt: 0, frame: false, urgent: urgent ? URGENT_STEPS : 0, crawl: 0, atomic: 0, depth: 0, window: null, onDone };
+    const task = { wakeAt: 0, frame: false, urgent: urgent ? URGENT_STEPS : 0, crawl: 0, atomic: 0, depth: 0, window: null, journal: null, onDone };
     task.gen = runBlock(body, { machine: this, task, scope });
     this.tasks = [...this.tasks, task];
+    this.journal(() => (this.tasks = this.tasks.filter((other) => other !== task)));
     return task;
   }
 
@@ -60,7 +86,9 @@ export class Machine {
     if (!task) return false;
     this.steps++;
     try {
+      this.undo = task.journal;
       const { value, done } = task.gen.next();
+      this.undo = null;
       if (task.urgent > 0) task.urgent--;
       else this.tasks = [...this.tasks.filter((other) => other !== task), task];
       if (done) {
@@ -76,6 +104,8 @@ export class Machine {
       if (task.atomic === 0) this.checkWatchers();
     } catch (error) {
       this.fail(error);
+    } finally {
+      this.undo = null;
     }
     return true;
   }
@@ -85,7 +115,8 @@ export class Machine {
     const target = this.now + ms;
     try {
       for (;;) {
-        const [due] = this.timers.filter((timer) => timer.next <= target).sort((a, b) => a.next - b.next);
+        let due = null;
+        for (const timer of this.timers) if (timer.next <= target && (!due || timer.next < due.next)) due = timer;
         if (!due) break;
         this.now = due.next;
         due.next += due.every;
@@ -93,7 +124,8 @@ export class Machine {
       }
       this.now = target;
       this.tasks.forEach((task) => (task.frame = false));
-      this.checkWatchers();
+      if (this.watchers.some((watcher) => watcher.timed)) this.checkedVersion = -1;
+      if (!this.busy()) this.checkWatchers();
     } catch (error) {
       this.fail(error);
     }
@@ -107,7 +139,14 @@ export class Machine {
       timer.running = true;
       this.spawn(body, new Scope(scope), { onDone: () => (timer.running = false) });
     };
+    this.addTimer(timer);
+  }
+
+  addTimer(timer) {
+    this.allow();
+    if (this.timers.length >= MAX_TIMERS) throw new TyrtleError('Too many timers: "every" and "fades" keep adding more.', this.line);
     this.timers.push(timer);
+    this.journal(() => (this.timers = this.timers.filter((other) => other !== timer)));
   }
 
   fade(cell, amount, every, line) {
@@ -116,7 +155,7 @@ export class Machine {
     timer.fire = () => {
       if (typeof cell.value === 'number' && cell.value > 0) this.write(cell, Math.max(0, cell.value - amount), line);
     };
-    this.timers.push(timer);
+    this.addTimer(timer);
   }
 
   nextWake() {
@@ -128,23 +167,25 @@ export class Machine {
     if (this.error) return 'error';
     if (this.pick()) return 'running';
     if (this.tasks.length || this.timers.some((timer) => timer.keepAlive)) return 'waiting';
-    const listening = this.windows.length > 0 || [...this.handlers.keys()].some((name) => name.startsWith('key'));
+    const listening = this.windows.length > 0 || this.watchers.some((watcher) => watcher.timed) || [...this.handlers.keys()].some((name) => name.startsWith('key'));
     return listening ? 'waiting' : 'done';
   }
 
   // --- state changes --------------------------------------------------
 
   write(cell, value, line, extra = {}) {
+    this.allow(cell);
     const before = { value: cell.value, history: cell.history, kind: cell.kind };
-    this.undo?.push(() => Object.assign(cell, before));
+    this.journal(() => Object.assign(cell, before));
     Object.assign(cell, extra, { value, history: [...cell.history, { line, value }].slice(-MAX_HISTORY) });
     this.lastChange = { name: cell.name, line };
     this.version++;
   }
 
   setShells(cell, shells) {
+    this.allow(cell);
     const before = cell.shells;
-    this.undo?.push(() => (cell.shells = before));
+    this.journal(() => (cell.shells = before));
     cell.shells = shells;
   }
 
@@ -160,27 +201,60 @@ export class Machine {
   writeMemory(index, value, line) {
     const slot = this.slot(index, line);
     const before = this.mem[slot];
-    this.undo?.push(() => (this.mem[slot] = before));
+    this.allow();
+    this.journal(() => (this.mem[slot] = before));
     this.mem[slot] = value;
     this.version++;
   }
 
   // --- events ----------------------------------------------------------
 
+  startCooldown(fn) {
+    if (this.reading !== null) return;
+    const before = fn.lastRun;
+    this.journal(() => (fn.lastRun = before));
+    fn.lastRun = this.now;
+  }
+
+  store(name, value) {
+    this.allow();
+    if (value !== undefined) {
+      this.stored.set(name, name.length + JSON.stringify(value, (_, v) => (v?.type ? null : v)).length);
+      const total = [...this.stored.values()].reduce((sum, size) => sum + size, 0);
+      if (total > MAX_STORED) throw new TyrtleError('Storage is full: a program can keep about 1 MB.', this.line);
+      this.files.set(name, value);
+    } else {
+      this.stored.delete(name);
+      this.files.delete(name);
+    }
+    this.effect('store', name, value);
+  }
+
   watch(watcher) {
-    this.watchers.push({ ...watcher, last: false });
+    this.allow();
+    if (this.watchers.length >= MAX_WATCHERS) throw new TyrtleError('Too many "when" blocks: put them outside loops.', this.line);
+    // A condition about the clock has to be looked at again even when nothing else changed.
+    const added = { ...watcher, last: false, timed: JSON.stringify(watcher.test).includes('"name":"time"') };
+    this.watchers.push(added);
+    this.journal(() => (this.watchers = this.watchers.filter((other) => other !== added)));
     this.version++;
   }
 
-  // Works out an expression right away, for `when` conditions and widget labels.
+  // Works out an expression right away, for `when` conditions and widget labels, without changing anything.
   evaluateNow(node, scope) {
-    const task = { depth: 0, atomic: 1, crawl: 0, window: null };
-    const gen = evaluate(node, { machine: this, task, scope });
-    for (let i = 0; i < 100000; i++) {
-      const { value, done } = gen.next();
-      if (done) return value;
+    const before = { seed: this.seed, version: this.version, lastChange: this.lastChange, reading: this.reading, undo: this.undo };
+    const task = { depth: 0, atomic: 1, crawl: 0, window: null, journal: null };
+    Object.assign(this, { reading: cellMark(), undo: null });
+    try {
+      const gen = evaluate(node, { machine: this, task, scope });
+      for (let i = 0; i < MAX_LOOK_STEPS; i++) {
+        const { value, done } = gen.next();
+        if (done) return value;
+      }
+      throw new TyrtleError('This condition or label takes too long to work out.', node.line);
+    } finally {
+      Object.assign(this, before);
     }
-    throw new TyrtleError('This takes too long to work out.', node.line);
   }
 
   checkWatchers() {
@@ -195,10 +269,14 @@ export class Machine {
   }
 
   listen(name, handler) {
-    this.handlers.set(name, [...(this.handlers.get(name) ?? []), handler]);
+    this.allow();
+    const before = this.handlers.get(name) ?? [];
+    this.handlers.set(name, [...before, handler]);
+    this.journal(() => this.handlers.set(name, before));
   }
 
   drop(name, args = []) {
+    this.allow();
     for (const handler of this.handlers.get(name) ?? []) {
       const scope = new Scope(handler.scope);
       handler.params.forEach((param, i) => scope.define(createCell(param, args[i] ?? null)));
@@ -209,6 +287,8 @@ export class Machine {
   openWindow(title) {
     const existing = this.windows.find((window) => window.title === title);
     if (existing) return Object.assign(existing, { widgets: [] });
+    this.allow();
+    if (this.windows.length >= MAX_WINDOWS) throw new TyrtleError('Too many windows.', this.line);
     const window = { title, widgets: [] };
     this.windows.push(window);
     return window;
@@ -224,15 +304,11 @@ export class Machine {
     return this.windows.flatMap((window) => window.widgets).find((widget) => widget.id === id);
   }
 
-  // Reading a label must not use up random numbers, or a rewind would drift from the first run.
   textOf(widget) {
-    const { seed } = this;
     try {
       return format(this.evaluateNow(widget.node, widget.scope));
     } catch (error) {
       return `(${error.message})`;
-    } finally {
-      this.seed = seed;
     }
   }
 
@@ -245,8 +321,8 @@ export class Machine {
     const widget = this.widget(id);
     if (widget?.kind !== 'input') return;
     const numeric = typeof widget.cell.value === 'number' && text.trim() !== '' && !Number.isNaN(Number(text));
-    this.write(widget.cell, numeric ? Number(text) : text, widget.line);
-    this.checkWatchers();
+    this.write(widget.cell, numeric ? Number(text) : text, widget.line, { kind: 'plain' });
+    if (!this.busy()) this.checkWatchers();
   }
 
   keyPress(key) {
@@ -264,6 +340,7 @@ export class Machine {
   // --- output and helpers ---------------------------------------------
 
   log(entry) {
+    if (entry.kind !== 'error') this.allow();
     this.output.push(entry);
     if (this.output.length > MAX_OUTPUT) this.output.shift();
   }
@@ -279,6 +356,7 @@ export class Machine {
   }
 
   effect(name, ...args) {
+    this.allow();
     if (!this.muted) this.host[name]?.(...args);
   }
 

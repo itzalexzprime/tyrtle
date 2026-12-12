@@ -1,6 +1,11 @@
 import { TyrtleError } from '../lang/errors.js';
 
-export const createCell = (name, value, extra = {}) => ({ name, value, kind: 'plain', shells: [], history: [], ...extra });
+let born = 0;
+
+export const createCell = (name, value, extra = {}) => ({ name, value, born: ++born, kind: 'plain', shells: [], history: [], ...extra });
+
+// Cells born after this mark are newer than it.
+export const cellMark = () => born;
 
 export class Scope {
   constructor(parent = null) {

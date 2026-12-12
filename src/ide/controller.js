@@ -24,11 +24,12 @@ export function createController({ options, render }) {
     const { machine } = session;
     const deadline = performance.now() + SLICE_MS;
     for (let i = 0; i < MAX_STEPS_PER_FRAME && machine.step(); i++) {
-      if (i % 100 === 99 && performance.now() > deadline) break;
+      if (performance.now() > deadline) break;
     }
     if (ended()) mode = 'done';
-    draw();
+    // Ask for the next frame first, so a drawing problem can never silently stop the program.
     if (mode === 'running') frame = requestAnimationFrame(tick);
+    draw();
   }
 
   function load(source) {

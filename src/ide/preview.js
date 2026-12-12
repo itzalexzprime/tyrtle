@@ -59,9 +59,18 @@ export function paintPreview(machine, send, run) {
         el('div', { class: 'body' }, ...window.widgets.map((widget) => widgetNode(widget, send)))))
       : [el('p', { class: 'hint' }, 'A window you create with window "My Game" { ... } appears here.')]));
   }
+  // Labels share a time budget: any left over are refreshed on a later frame.
+  const deadline = performance.now() + 30;
   for (const widget of windows.flatMap((window) => window.widgets)) {
     const node = root.querySelector(`[data-id="${widget.id}"]`);
-    if (widget.kind === 'label' || widget.kind === 'button') node.textContent = machine.textOf(widget);
+    if (widget.kind === 'label' || widget.kind === 'button') {
+      const stamp = `${machine.version}:${machine.now}`;
+      if (widget.seen !== stamp && performance.now() < deadline) {
+        widget.seen = stamp;
+        widget.text = machine.textOf(widget);
+      }
+      node.textContent = widget.text ?? '';
+    }
     else if (widget.kind === 'input' && node !== document.activeElement) node.value = String(widget.cell.value ?? '');
     else if (widget.kind === 'canvas') {
       const context = node.getContext('2d');

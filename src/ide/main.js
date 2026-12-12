@@ -128,7 +128,10 @@ async function openShared() {
   try {
     const code = await decodeProgram(match[1]);
     tutorial.hide();
-    files.add('shared', code);
+    // Opening the same link again reuses the file instead of piling up copies.
+    const existing = files.named(code);
+    if (existing) files.open(existing);
+    else files.add('shared', code);
     showFiles();
     toast('Opened a shared program. Read it, then press Run.');
   } catch {
@@ -144,7 +147,9 @@ $('run').addEventListener('click', run);
 $('stop').addEventListener('click', () => controller.stop());
 $('step').addEventListener('click', step);
 $('back').addEventListener('click', back);
-$('rewind').addEventListener('input', (event) => controller.rewind(Number(event.target.value)));
+const scrub = (event) => controller.rewind(Number(event.target.value));
+$('rewind').addEventListener('input', (event) => controller.state().session?.head < 50000 && scrub(event));
+$('rewind').addEventListener('change', scrub);
 $('slot').addEventListener('input', () => paintPanels(controller.state().machine));
 $('share').addEventListener('click', share);
 $('learn').addEventListener('click', tutorial.toggle);

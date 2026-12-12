@@ -3,6 +3,7 @@ const FILES = 'tyrtle.files';
 const CURRENT = 'tyrtle.current';
 const DATA = 'tyrtle.data';
 const FIRST = 'my-first-game.tyr';
+const MAX_DATA = 1000000;
 
 function read(key, fallback) {
   try {
@@ -60,6 +61,9 @@ export function createFiles({ starter, onError }) {
       current = name;
       save();
     },
+    named(source) {
+      return Object.keys(files).find((name) => files[name] === source);
+    },
     add(wanted, source) {
       const base = wanted.replace(/\.tyr$/, '').trim() || 'untitled';
       let name = `${base}.tyr`;
@@ -76,7 +80,12 @@ export function createFiles({ starter, onError }) {
     },
     store(name, value) {
       const { [name]: old, ...rest } = data;
-      data = value === undefined ? rest : { ...rest, [name]: value };
+      const next = value === undefined ? rest : { ...rest, [name]: value };
+      if (value !== undefined && JSON.stringify(next).length > MAX_DATA) {
+        onError('Program storage is full. Use storage.remove(name) to free some.');
+        return;
+      }
+      data = next;
       write(DATA, data);
     },
   };

@@ -1,20 +1,24 @@
 import { TyrtleError } from '../lang/errors.js';
 import { Scope, createCell } from './scope.js';
-import { binary, format, listIndex, need, truthy, typeName } from './values.js';
+import { binary, format, limit, listIndex, need, truthy, typeName } from './values.js';
 import { runBlock } from './exec.js';
 import { BUILTINS } from '../lib/builtins.js';
 
 const MAX_DEPTH = 200;
 
 export function* readCell(cell, ctx, line) {
+  // Another turtle may be in the middle of hatching this egg: wait for it.
+  while (cell.kind === 'egg' && cell.hatching && cell.hatching !== ctx.task) yield { frame: true };
   if (cell.kind === 'egg') {
     if (cell.hatching) throw new TyrtleError(`The egg "${cell.name}" needs itself to hatch.`, line);
-    cell.hatching = true;
+    // A label or condition only looks: it works the value out without hatching the egg.
+    if (ctx.machine.reading !== null) return yield* evaluate(cell.node, { ...ctx, scope: cell.scope });
+    cell.hatching = ctx.task;
     try {
       const value = yield* evaluate(cell.node, { ...ctx, scope: cell.scope });
       ctx.machine.write(cell, value, cell.node.line, { kind: 'plain' });
     } finally {
-      cell.hatching = false;
+      cell.hatching = null;
     }
   }
   if (cell.kind === 'fuzzy') cell.value = cell.from + Math.floor(ctx.machine.random() * (cell.to - cell.from + 1));
@@ -24,7 +28,8 @@ export function* readCell(cell, ctx, line) {
 export function* callValue(callee, args, ctx, line) {
   if (callee?.type === 'builtin') {
     const result = callee.run(ctx.machine, args, ctx, line);
-    return result && typeof result.next === 'function' ? yield* result : result ?? null;
+    const value = result && typeof result.next === 'function' ? yield* result : result ?? null;
+    return Array.isArray(value) ? limit(value, line) : value;
   }
   if (callee?.type !== 'fn') throw new TyrtleError(`I can't call ${typeName(callee)}.`, line);
   if (args.length !== callee.params.length) {
@@ -32,7 +37,7 @@ export function* callValue(callee, args, ctx, line) {
   }
   if (callee.cooldown !== undefined) {
     if (ctx.machine.now - callee.lastRun < callee.cooldown) return null;
-    callee.lastRun = ctx.machine.now;
+    ctx.machine.startCooldown(callee);
   }
   if (ctx.task.depth >= MAX_DEPTH) throw new TyrtleError(`Functions went too deep: ${callee.name} keeps calling itself.`, line);
   const scope = new Scope(callee.scope);
@@ -72,7 +77,7 @@ const EVALUATORS = {
     return text;
   },
   *list(node, ctx) {
-    return yield* evaluateAll(node.items, ctx);
+    return limit(yield* evaluateAll(node.items, ctx), node.line);
   },
   *unary(node, ctx) {
     const value = yield* evaluate(node.value, ctx);

@@ -18,5 +18,5 @@ export function createCursor(tokens) {
   const expect = (value, context) => accept(value) ?? fail(`I expected "${value}" ${context}, but found ${describe(peek())}.`);
   const name = (context) => (peek().type === 'name' ? next().value : fail(`I expected a name ${context}, but found ${describe(peek())}.`));
   const word = (value) => (peek().type === 'name' && peek().value === value ? next() : null);
-  return { peek, next, is, accept, expect, name, word, fail, describe };
+  return { peek, next, is, accept, expect, name, word, fail, describe, loops: 0 };
 }

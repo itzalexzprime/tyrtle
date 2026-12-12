@@ -11,10 +11,28 @@ function block(c, context) {
   return body;
 }
 
+// A loop body allows break and continue; a function or handler body starts over with no loop around it.
+function scoped(c, loops, parse) {
+  const outer = c.loops;
+  c.loops = loops;
+  try {
+    return parse();
+  } finally {
+    c.loops = outer;
+  }
+}
+const loopBlock = (c, context) => scoped(c, c.loops + 1, () => block(c, context));
+const ownBlock = (c, context) => scoped(c, 0, () => block(c, context));
+
+function jump(c, type, line) {
+  if (!c.loops) c.fail(`"${type}" only works inside a loop.`);
+  return { type, line };
+}
+
 // The body after "->" may be one statement or a whole block.
 const action = (c) => {
   c.expect('->', 'before the action');
-  return c.is('{') ? block(c, 'before the action') : [statement(c, [])];
+  return scoped(c, 0, () => (c.is('{') ? block(c, 'before the action') : [statement(c, [])]));
 };
 
 const params = (c) => {
@@ -40,7 +58,7 @@ function duration(c, context) {
 
 function fn(c, line, slow) {
   const name = c.name('after fn');
-  const node = { type: 'fn', name, params: params(c), body: block(c, 'to start the function'), line };
+  const node = { type: 'fn', name, params: params(c), body: ownBlock(c, 'to start the function'), line };
   if (!slow) return node;
   if (!c.word('cooldown')) c.fail('A slow fn needs a cooldown after it, like: cooldown 3s');
   return { ...node, cooldown: duration(c, 'after cooldown') };
@@ -75,14 +93,14 @@ function forStatement(c, line) {
   c.expect('in', 'after the loop name');
   const from = parseExpression(c);
   const to = c.accept('..') ? parseExpression(c) : null;
-  return { type: 'for', name, from, to, body: block(c, 'to start the loop'), line };
+  return { type: 'for', name, from, to, body: loopBlock(c, 'to start the loop'), line };
 }
 
 function onStatement(c, line) {
   if (c.peek().type !== 'str') c.fail('I expected a message name in quotes after "on".');
   const name = c.next().value.join('');
   const names = c.is('(') ? params(c) : [];
-  return { type: 'on', name, params: names, body: block(c, 'to start the handler'), line };
+  return { type: 'on', name, params: names, body: ownBlock(c, 'to start the handler'), line };
 }
 
 const KEYWORD_STATEMENTS = {
@@ -94,10 +112,10 @@ const KEYWORD_STATEMENTS = {
   if: ifStatement,
   for: forStatement,
   on: onStatement,
-  while: (c, line) => ({ type: 'while', test: parseExpression(c), body: block(c, 'after the while condition'), line }),
+  while: (c, line) => ({ type: 'while', test: parseExpression(c), body: loopBlock(c, 'after the while condition'), line }),
   return: (c, line) => ({ type: 'return', value: c.is('}') || c.peek().nl ? null : parseExpression(c), line }),
-  break: (c, line) => ({ type: 'break', line }),
-  continue: (c, line) => ({ type: 'continue', line }),
+  break: (c, line) => jump(c, 'break', line),
+  continue: (c, line) => jump(c, 'continue', line),
   print: (c, line) => ({ type: 'print', value: parseExpression(c), line }),
   tuck: (c, line) => ({ type: 'tuck', name: c.name('after tuck'), line }),
   pop: (c, line) => ({ type: 'pop', name: c.name('after pop'), line }),
@@ -111,16 +129,16 @@ const KEYWORD_STATEMENTS = {
     const test = parseExpression(c);
     return { type: 'check', test, message: c.accept(',') ? parseExpression(c) : null, line };
   },
-  when: (c, line) => ({ type: 'when', test: parseExpression(c), body: block(c, 'after the when condition'), line }),
-  hatch: (c, line) => ({ type: 'hatch', body: block(c, 'after hatch'), line }),
-  every: (c, line) => ({ type: 'every', every: duration(c, 'after every'), body: block(c, 'after the time'), line }),
+  when: (c, line) => ({ type: 'when', test: parseExpression(c), body: ownBlock(c, 'after the when condition'), line }),
+  hatch: (c, line) => ({ type: 'hatch', body: ownBlock(c, 'after hatch'), line }),
+  every: (c, line) => ({ type: 'every', every: duration(c, 'after every'), body: ownBlock(c, 'after the time'), line }),
   wait: (c, line) => ({ type: 'wait', time: duration(c, 'after wait'), line }),
   crawl: (c, line) => ({ type: 'crawl', body: statement(c, []), line }),
   ride: (c, line) => {
     const name = c.name('after ride');
     c.expect('in', 'after the name');
     const list = parseExpression(c);
-    return { type: 'ride', name, list, body: block(c, 'to ride the wave'), line };
+    return { type: 'ride', name, list, body: loopBlock(c, 'to ride the wave'), line };
   },
   turtle: (c, line) => ({ type: 'turtle', line }),
   rickroll: (c, line) => ({ type: 'rickroll', line }),

@@ -33,7 +33,7 @@ function replaceAt(list, indices, update, line) {
   if (typeof list === 'string') throw new TyrtleError("Text can't be changed one letter at a time.", line);
   const [index, ...rest] = indices;
   listIndex(list, index, line);
-  return list.map((item, i) => (i !== index ? item : rest.length ? replaceAt(item, rest, update, line) : update(item)));
+  return limit(list.map((item, i) => (i !== index ? item : rest.length ? replaceAt(item, rest, update, line) : update(item))), line);
 }
 
 function* assign(node, ctx) {
@@ -65,14 +65,15 @@ function* assign(node, ctx) {
 // Runs its body without letting other turtles in, and takes every change back if it fails.
 function* careful(node, ctx) {
   const { machine, task } = ctx;
-  const outer = machine.undo;
+  const outer = task.journal;
   const journal = [];
   let failure = null;
+  task.journal = journal;
   machine.undo = journal;
   task.atomic++;
   try {
     const signal = yield* runBlock(node.body, child(ctx));
-    outer?.push(...journal);
+    if (outer) for (const revert of journal) outer.push(revert);
     return signal;
   } catch (error) {
     if (!(error instanceof TyrtleError)) throw error;
@@ -81,6 +82,7 @@ function* careful(node, ctx) {
     machine.version++;
     machine.notes.set(error.line, 'false! rolled back');
   } finally {
+    task.journal = outer;
     machine.undo = outer;
     task.atomic--;
   }

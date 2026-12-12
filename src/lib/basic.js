@@ -1,8 +1,15 @@
 // math, text, list, random, time, color and storage.
 import { TyrtleError } from '../lang/errors.js';
-import { format, limit, listIndex } from '../runtime/values.js';
+import { MAX_SIZE, format, limit, listIndex } from '../runtime/values.js';
 import { callValue } from '../runtime/eval.js';
 import { library } from './check.js';
+
+// Checks the size of the result before building it.
+function joined(parts, by, line) {
+  const size = parts.reduce((sum, part) => sum + part.length, 0) + by.length * Math.max(0, parts.length - 1);
+  if (size > MAX_SIZE) throw new TyrtleError(`That is too big: more than ${MAX_SIZE} letters.`, line);
+  return parts.join(by);
+}
 
 const oneNumber = (fn) => ['n', ({ args: [x], line }) => {
   const result = fn(x);
@@ -31,7 +38,7 @@ const text = library('text', {
   trim: ['s', ({ args: [s] }) => s.trim()],
   split: ['ss', ({ args: [s, by], line }) => limit(s.split(by), line)],
   contains: ['ss', ({ args: [s, part] }) => s.includes(part)],
-  replace: ['sss', ({ args: [s, from, to], line }) => limit(s.split(from).join(to), line)],
+  replace: ['sss', ({ args: [s, from, to], line }) => joined(s.split(from), to, line)],
   slice: ['snn?', ({ args: [s, from, to] }) => s.slice(from, to)],
   number: ['s', ({ args: [s], line }) => {
     const value = Number(s);
@@ -57,7 +64,7 @@ const list = library('list', {
   sort: ['l', ({ args: [l] }) => [...l].sort(compare)],
   contains: ['la', ({ args: [l, item] }) => l.some((other) => format(other) === format(item))],
   find: ['la', ({ args: [l, item] }) => l.findIndex((other) => format(other) === format(item))],
-  join: ['ls?', ({ args: [l, by = ', '], line }) => limit(l.map(format).join(by), line)],
+  join: ['ls?', ({ args: [l, by = ', '], line }) => joined(l.map(format), by, line)],
   sum: ['l', ({ args: [l], line }) => l.reduce((total, n) => total + numeric(n, line), 0)],
   range: ['nn', ({ args: [from, to], line }) => {
     if (to - from >= 100000) throw new TyrtleError('That list would be too big.', line);
@@ -110,8 +117,7 @@ const storage = library('storage', {
   has: ['s', ({ machine, args: [name] }) => machine.files.has(name)],
   keys: ['', ({ machine }) => [...machine.files.keys()]],
   remove: ['s', ({ machine, args: [name] }) => {
-    machine.files.delete(name);
-    machine.effect('store', name, undefined);
+    machine.store(name, undefined);
     return null;
   }],
 });

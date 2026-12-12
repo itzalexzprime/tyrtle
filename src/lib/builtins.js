@@ -10,8 +10,7 @@ export const BUILTINS = {
   }),
   load: define('load', 's', ({ machine, args: [name] }) => machine.files.get(name) ?? null),
   store: define('store', 'sa', ({ machine, args: [name, value] }) => {
-    machine.files.set(name, value);
-    machine.effect('store', name, value);
+    machine.store(name, value);
     return null;
   }),
   pond: {

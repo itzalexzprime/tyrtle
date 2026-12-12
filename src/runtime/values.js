@@ -44,8 +44,36 @@ export function listIndex(list, index, line) {
 
 export const MAX_SIZE = 100000;
 
+const MAX_WEIGHT = 2000000;
+const MAX_NESTING = 50;
+const measured = new WeakMap();
+
+// Lists can share parts, so `a = [a, a]` is tiny in memory but doubles to read. This counts what reading costs.
+function measure(list) {
+  let known = measured.get(list);
+  if (known) return known;
+  let weight = 1;
+  let depth = 1;
+  for (const item of list) {
+    if (Array.isArray(item)) {
+      const inner = measure(item);
+      weight += inner.weight;
+      depth = Math.max(depth, inner.depth + 1);
+    } else {
+      weight += typeof item === 'string' ? 1 + item.length : 1;
+    }
+  }
+  known = { weight, depth };
+  measured.set(list, known);
+  return known;
+}
+
 export function limit(value, line) {
   if (value.length > MAX_SIZE) throw new TyrtleError(`That is too big: more than ${MAX_SIZE} items.`, line);
+  if (Array.isArray(value)) {
+    const { weight, depth } = measure(value);
+    if (weight > MAX_WEIGHT || depth > MAX_NESTING) throw new TyrtleError('That list is too big or nested too deep.', line);
+  }
   return value;
 }
 
